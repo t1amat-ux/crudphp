@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Todo API - Tests</title>
+</head>
+<body>
+    <h1>Todo API - Tests endpoint</h1>
+    <hr>
+
+    <h2>1. GET /tasks - All tasks</h2>
+    <button onclick="getAllTasks()">Load task</button>
+    <div id="tasksList"></div>
+    <hr>
+
+    <h2>2. GET /tasks/{id} - Task on ID</h2>
+    <input type="number" id="getTaskId" placeholder="ID task">
+    <button onclick="getTaskById()">Search</button>
+    <div id="taskDetails"></div>
+    <hr>
+
+    <h2>3. POST /tasks - Create task</h2>
+    <form onsubmit="createTask(event)">
+        <label>NAME *:</label><br>
+        <input type="text" id="title" required><br>
+        <label>Description:</label><br>
+        <textarea id="description"></textarea><br>
+        <label>Status:</label><br>
+        <select id="status">
+            <option value="pending">In load</option>
+            <option value="in_progress">in progress</option>
+            <option value="completed">completed</option>
+        </select><br><br>
+        <button type="submit">Create</button>
+    </form>
+    <hr>
+
+    <h2>4. PUT /tasks/{id} - Refresh task</h2>
+    <form onsubmit="updateTask(event)">
+        <label>ID task *:</label><br>
+        <input type="number" id="updateId" required><br>
+        <label>Name specification:</label><br>
+        <input type="text" id="updateTitle"><br>
+        <label>New specification:</label><br>
+        <textarea id="updateDescription"></textarea><br>
+        <label>New status:</label><br>
+        <select id="updateStatus">
+            <option value="">-- No change --</option>
+            <option value="pending">In waiting</option>
+            <option value="in_progress">In work</option>
+            <option value="completed">complete</option>
+        </select><br><br>
+        <button type="submit">Refresh</button>
+    </form>
+    <hr>
+
+    <h2>5. DELETE /tasks/{id} - Delete task</h2>
+    <input type="number" id="deleteId" placeholder="ID task">
+    <button onclick="deleteTask()">Delete</button>
+    <hr>
+
+    <h2>Answer server:</h2>
+    <pre id="response" style="background:#f0f0f0; padding:10px; border:1px solid #ccc; min-height:100px;">{
+  "message": "Here will answer API"
+}</pre>
+
+    <script>
+        const API_URL = 'http://localhost:8000/tasks';
+        const responseEl = document.getElementById('response');
+
+        function showResponse(data, status) {
+            responseEl.innerHTML = `Status: ${status}\n\n${JSON.stringify(data, null, 2)}`;
+        }
+
+        // 1. Get all task
+        async function getAllTasks() {
+            try {
+                const res = await fetch(API_URL);
+                const data = await res.json();
+                showResponse(data, res.status);
+                
+                const tasksList = document.getElementById('tasksList');
+                if (data.data && data.data.length > 0) {
+                    let html = '<h3>to-do list:</h3><ul>';
+                    data.data.forEach(task => {
+                        html += `<li>
+                            <strong>ID ${task.id}:</strong> ${task.title} 
+                            [${task.status}]<br>
+                            <small>${task.description || 'Have not description'}</small>
+                        </li>`;
+                    });
+                    html += '</ul>';
+                    tasksList.innerHTML = html;
+                } else {
+                    tasksList.innerHTML = '<p>Have not list</p>';
+                }
+            } catch (err) {
+                showResponse({error: err.message}, 500);
+            }
+        }
+
+        // 2. Get task for ID
+        async function getTaskById() {
+            const id = document.getElementById('getTaskId').value;
+            if (!id) {
+                alert('Введите ID task');
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_URL}/${id}`);
+                const data = await res.json();
+                showResponse(data, res.status);
+                
+                const taskDetails = document.getElementById('taskDetails');
+                if (data.data) {
+                    taskDetails.innerHTML = `
+                        <h3>Task #${data.data.id}:</h3>
+                        <p><strong>Name:</strong> ${data.data.title}</p>
+                        <p><strong>Description:</strong> ${data.data.description || 'Нет'}</p>
+                        <p><strong>tatus:</strong> ${data.data.status}</p>
+                        <p><strong>Create:</strong> ${data.data.created_at}</p>
+                        <p><strong>Refresh:</strong> ${data.data.updated_at}</p>
+                    `;
+                } else {
+                    taskDetails.innerHTML = '<p>Task not found</p>';
+                }
+            } catch (err) {
+                showResponse({error: err.message}, 500);
+            }
+        }
+
+        // 3. Create task
+        async function createTask(event) {
+            event.preventDefault();
+            
+            const task = {
+                title: document.getElementById('title').value,
+                description: document.getElementById('description').value,
+                status: document.getElementById('status').value
+            };
+            
+            try {
+                const res = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(task)
+                });
+                const data = await res.json();
+                showResponse(data, res.status);
+                
+                if (res.ok) {
+                    document.getElementById('title').value = '';
+                    document.getElementById('description').value = '';
+                    document.getElementById('status').value = 'pending';
+                    alert('Task create!');
+                    getAllTasks(); // Refresh list
+                }
+            } catch (err) {
+                showResponse({error: err.message}, 500);
+            }
+        }
+
+        // 4. Refresh task
+        async function updateTask(event) {
+            event.preventDefault();
+            
+            const id = document.getElementById('updateId').value;
+            if (!id) {
+                alert('Enter ID task');
+                return;
+            }
+            
+            const updateData = {};
+            const title = document.getElementById('updateTitle').value;
+            const description = document.getElementById('updateDescription').value;
+            const status = document.getElementById('updateStatus').value;
+            
+            if (title) updateData.title = title;
+            if (description) updateData.description = description;
+            if (status) updateData.status = status;
+            
+            if (Object.keys(updateData).length === 0) {
+                alert('Please enter at least one field to update.');
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_URL}/${id}`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(updateData)
+                });
+                const data = await res.json();
+                showResponse(data, res.status);
+                
+                if (res.ok) {
+                    document.getElementById('updateId').value = '';
+                    document.getElementById('updateTitle').value = '';
+                    document.getElementById('updateDescription').value = '';
+                    document.getElementById('updateStatus').value = '';
+                    alert('Task refresh!');
+                    getAllTasks(); // Refresh list
+                }
+            } catch (err) {
+                showResponse({error: err.message}, 500);
+            }
+        }
+
+        // 5. Delete task
+        async function deleteTask() {
+            const id = document.getElementById('deleteId').value;
+            if (!id) {
+                alert('Enter ID task');
+                return;
+            }
+            
+            if (!confirm(`Delete task ID ${id}?`)) {
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_URL}/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                let data = {};
+                try {
+                    data = await res.json();
+                } catch {
+                    data = {message: 'Task delete'};
+                }
+                
+                showResponse(data, res.status);
+                document.getElementById('deleteId').value = '';
+                alert('Task delete!');
+                getAllTasks(); // Rehresh list
+            } catch (err) {
+                showResponse({error: err.message}, 500);
+            }
+        }
+
+        // Load task for open win
+        window.onload = getAllTasks;
+    </script>
+</body>
+</html>
